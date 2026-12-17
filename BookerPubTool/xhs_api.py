@@ -270,9 +270,35 @@ class XhsClient:
         d = self._build_note("normal",title,desc,{"images":imgs},None,topics,priv)
         return self._post("/web_api/sns/v2/note", d, {"origin":CREATOR_HOST,"referer":CREATOR_HOST+"/"})
     def create_video_note(self, title, desc, vid, cover=None, topics=None, priv=False):
-        vi = {"video":{"file_id":vid,"metadata":{"source":-1}}}
-        if cover: vi["cover"] = {"file_id":cover}
-        d = self._build_note("video",title,desc,None,vi,topics,priv)
+        # XHS 笔记发布接口 2026-12 升级：video_info 由嵌套结构
+        # {"video":{"file_id":...}} 改为扁平结构；旧结构被服务端以
+        # -9150「技术升级中，暂时无法发布笔记」拒绝。
+        # 字段与 creator.xiaohongshu.com 发布页 project-publish-vue 的
+        # ee().constructData()（videoInfo）一致。
+        vi = {
+            "file_id": vid, "fileid": vid,
+            "entrance": "web",
+            "replaced_video": False,
+            "chapter_sync_text": False,
+            "timelines": [],
+            "chapters": [],
+            "summary": None,
+            "segments": {"count": 1, "need_slice": False, "items": [{
+                "mute": 0, "speed": 1, "start": 0, "duration": None,
+                "transcoded": 0, "media_source": 1,
+                "original_metadata": {"video": {}, "audio": {}}}]},
+            "composite_metadata": {"video": {}, "audio": {}},
+        }
+        if cover:
+            vi["cover"] = {
+                "file_id": cover, "fileid": cover,
+                "width": 0, "height": 0,
+                "stickers": {"version": 2, "floating": None},
+                "fonts": [], "cover_template_id": "",
+                "frame": {"ts": 0, "is_upload": True, "is_user_select": False},
+                "extra_info_json": "",
+            }
+        d = self._build_note("video", title, desc, None, vi, topics, priv)
         return self._post("/web_api/sns/v2/note", d, {"origin":CREATOR_HOST,"referer":CREATOR_HOST+"/"})
     def create_text_note(self, title, desc, topics=None, priv=False):
         """发布纯文本笔记（无图片/视频）。"""
